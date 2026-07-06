@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shantel's Water Billing Statement System</title>
+    <style>
+        :root {
+            --primary: #fadd95;
+            --primary-hover: #eef09a;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --border: #a9cbf3;
+            --success: #f3621e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 2rem 1rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: var(--primary);
+            text-align: center;
+            margin-bottom: 0.5rem;
+            font-size: 1.8rem;
+        }
+
+        .counter-badge {
+            text-align: center;
+            margin-bottom: 2rem;
+            font-size: 0.9rem;
+            color: #64748b;
+        }
+
+        .counter-badge span {
+            background: var(--primary);
+            color: white;
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        button {
+            width: 100%;
+            padding: 0.85rem;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            margin-top: 1rem;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+   
+        .statement-card {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            border: 2px dashed var(--primary);
+            border-radius: 8px;
+            background-color: #f0f7ff;
+            display: none; /* Hidden by default */
+        }
+
+        .statement-card h2 {
+            font-size: 1.3rem;
+            color: var(--primary);
+            text-align: center;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+        }
+
+        .statement-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+            font-size: 0.95rem;
+        }
+
+        .statement-row.total {
+            border-top: 2px solid var(--border);
+            padding-top: 0.75rem;
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: var(--success);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Shantel's Water Billing Statement</h1>
+    <div class="counter-badge">Transactions Processed: <span id="transactionCount">0</span></div>
+
+    <form id="billingForm">
+        <div class="form-group">
+            <label for="customerName">Customer Name</label>
+            <input type="text" id="customerName" placeholder="Enter full name" required>
+        </div>
+
+        <div class="form-group">
+            <label for="consumption">Water Consumption (m³)</label>
+            <input type="number" id="consumption" step="0.01" placeholder="Enter cubic meters consumed" required>
+        </div>
+
+        <div class="form-group">
+            <label for="customerType">Customer Type</label>
+            <select id="customerType" required>
+                <option value="Regular">Regular</option>
+                <option value="Senior Citizen">Senior Citizen (25% Disc.)</option>
+                <option value="Solo Parent">Solo Parent (15% Disc.)</option>
+            </select>
+        </div>
+
+        <button type="submit" id="generateBtn">Generate Bill</button>
+    </form>
+
+    <div class="statement-card" id="billingStatement">
+        <h2>Official Billing Statement</h2>
+        <div class="statement-row"><span>Customer Name:</span> <span id="outName" style="font-weight:600;">-</span></div>
+        <div class="statement-row"><span>Classification:</span> <span id="outType">-</span></div>
+        <div class="statement-row"><span>Consumption:</span> <span id="outConsumption">-</span></div>
+        <div class="statement-row"><span>Gross Amount:</span> <span id="outGross">-</span></div>
+        <div class="statement-row"><span>Discount Applied:</span> <span id="outDiscount">-</span></div>
+        <div class="statement-row total"><span>Total Amount Due:</span> <span id="outNet">-</span></div>
+    </div>
+</div>
+
+<script>
+    let transactionCount = 0;
+
+// Web App URL from Google Apps Script deployment (Replace after completing Part E)
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyk69MMH3bEHMGjWXAfs4cp9jZUGpx5E95dgst9tTh8omN6avAYaVFPImPBCJYUBD663w/exec";
+
+document.getElementById('billingForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const name = document.getElementById('customerName').value.trim();
+    const consumption = parseFloat(document.getElementById('consumption').value);
+    const customerType = document.getElementById('customerType').value;
+
+    if (!name || isNaN(consumption) || consumption < 0) {
+        alert("Please enter a valid customer name and non-negative consumption value.");
+        return;
+    }
+
+    
+    let grossAmount = 0;
+    let remainingConsumption = consumption;
+
+    const tiers = [
+        { limit: 20, rate: 25.00 },
+        { limit: 20, rate: 35.00 }, 
+        { limit: 20, rate: 45.00 }, 
+        { limit: Infinity, rate: 60.00 } 
+    ];
+
+    for (let i = 0; i < tiers.length; i++) {
+        if (remainingConsumption <= 0) break;
+        
+        let currentTierConsumption = Math.min(remainingConsumption, tiers[i].limit);
+        grossAmount += currentTierConsumption * tiers[i].rate;
+        remainingConsumption -= currentTierConsumption;
+    }
+
+
+    let discountRate = 0;
+    switch(customerType) {
+        case "Senior Citizen":
+            discountRate = 0.25;
+            break;
+        case "Solo Parent":
+            discountRate = 0.15;
+            break;
+        default:
+            discountRate = 0.00;
+    }
+
+    let discountAmount = grossAmount * discountRate;
+    let netAmount = grossAmount - discountAmount;
+
+
+    transactionCount++;
+    document.getElementById('transactionCount').innerText = transactionCount;
+
+    document.getElementById('outName').innerText = name;
+    document.getElementById('outType').innerText = customerType;
+    document.getElementById('outConsumption').innerText = consumption.toFixed(2) + " m³";
+    document.getElementById('outGross').innerText = "₱" + grossAmount.toFixed(2);
+    document.getElementById('outDiscount').innerText = "- ₱" + discountAmount.toFixed(2);
+    document.getElementById('outNet').innerText = "₱" + netAmount.toFixed(2);
+
+    // Make statement card visible
+    document.getElementById('billingStatement').style.display = 'block';
+
+    // 5. Asynchronously Save to Google Sheets
+    sendDataToGoogleSheets(name, consumption, customerType, grossAmount, discountAmount, netAmount);
+});
+
+function sendDataToGoogleSheets(name, consumption, type, gross, discount, net) {
+    if(WEB_APP_URL === "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE") {
+        console.warn("Google Sheet integration skipped: Web App URL not provided yet.");
+        return;
+    }
+
+   
+    const payload = {
+        name: name,
+        consumption: consumption,
+        type: type,
+        gross: gross,
+        discount: discount,
+        net: net
+    };
+
+    fetch(WEB_APP_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(() => console.log("Data sent to Google Sheet successfully."))
+    .catch(error => console.error("Error communicating with Sheet API:", error));
+}
+
+</script>
+</body>
+</html>
+
+
+
